@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy-canvas: #050B18;
+  --color-navy-surface: #0B1528;
+  --color-navy-elevated: #11203B;
+  --color-ice: #F4F7FC;
+  --color-sky-muted: #A3B3CC;
+  --color-azure: #1E78FF;
+  --color-azure-hover: #3B8BFF;
+  --color-whatsapp: #25D366;
+  --color-whatsapp-hover: #1EBE5A;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #050B18;
+    color: #F4F7FC;
+    scroll-behavior: smooth;
+    font-feature-settings: "zero" 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "zero" 0;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    font-feature-settings: "zero" 0;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: lining-nums tabular-nums;
+    font-feature-settings: "zero" 0;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #1E78FF;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .marquee-track {
+    animation: none;
+  }
+
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

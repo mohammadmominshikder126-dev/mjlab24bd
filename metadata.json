@@ -1,0 +1,6 @@
+{
+  "name": "Northline Studio",
+  "description": "Independent web development studio portfolio and website storefront serving clients across the United States and Canada.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

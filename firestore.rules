@@ -1,0 +1,209 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'scscania590@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalUrl(data, key, maxLen) {
+      return !(key in data) || (
+        data[key] is string &&
+        data[key].size() <= maxLen &&
+        (data[key].size() == 0 || data[key].matches('^https?://.*'))
+      );
+    }
+
+    function isValidOptionalImage(data, key, maxLen) {
+      return !(key in data) || (
+        data[key] is string &&
+        data[key].size() <= maxLen &&
+        (
+          data[key].size() == 0 ||
+          data[key].matches('^https?://.*') ||
+          data[key].matches('^/.*') ||
+          data[key].matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        )
+      );
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= 120));
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title',
+          'client',
+          'location',
+          'category',
+          'year',
+          'headlineMetric',
+          'summary',
+          'timeline',
+          'deliverables',
+          'stack',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'client',
+          'location',
+          'category',
+          'year',
+          'headlineMetric',
+          'summary',
+          'challenge',
+          'solution',
+          'outcome',
+          'timeline',
+          'liveUrl',
+          'imageUrl',
+          'deliverables',
+          'stack',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidString(data.title, 2, 100) &&
+        isValidString(data.client, 2, 80) &&
+        isValidString(data.location, 2, 80) &&
+        data.category in ['SaaS & Tech', 'E-Commerce', 'Local & B2B'] &&
+        data.year is string && data.year.matches('^[0-9]{4}$') &&
+        isValidString(data.headlineMetric, 2, 80) &&
+        isValidString(data.summary, 10, 400) &&
+        isOptionalString(data, 'challenge', 600) &&
+        isOptionalString(data, 'solution', 600) &&
+        isOptionalString(data, 'outcome', 600) &&
+        isValidString(data.timeline, 2, 40) &&
+        isValidOptionalUrl(data, 'liveUrl', 300) &&
+        isValidOptionalImage(data, 'imageUrl', 200000) &&
+        isValidStringList(data.deliverables, 8) &&
+        isValidStringList(data.stack, 8) &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll([
+          'eventType',
+          'targetId',
+          'deviceType',
+          'referrerHost',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventType',
+          'targetId',
+          'deviceType',
+          'referrerHost',
+          'createdAt'
+        ]) &&
+        data.eventType in ['visit', 'whatsapp_click', 'project_view'] &&
+        isValidString(data.targetId, 1, 128) &&
+        data.deviceType in ['mobile', 'tablet', 'desktop'] &&
+        isValidString(data.referrerHost, 1, 120) &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------- Portfolio Projects ----------
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if resource.data.category in ['SaaS & Tech', 'E-Commerce', 'Local & B2B'];
+
+      allow create: if isSignedIn() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'client',
+          'location',
+          'category',
+          'year',
+          'headlineMetric',
+          'summary',
+          'challenge',
+          'solution',
+          'outcome',
+          'timeline',
+          'liveUrl',
+          'imageUrl',
+          'deliverables',
+          'stack',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(projectId) && isAdmin();
+    }
+
+    // ---------- Analytics Events (Append-Only for Visitors, Read/Delete Admin Only) ----------
+    match /analyticsEvents/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin() && resource.data.eventType in ['visit', 'whatsapp_click', 'project_view'];
+
+      allow create: if isValidId(eventId) &&
+        isValidAnalyticsEvent(incoming()) &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // ---------- Server-Managed Admin Roster ----------
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A portfolio project published by the studio admin for visitors to browse.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display title of the website project."
+        },
+        "client": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Client or brand name."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Client city and country."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["SaaS & Tech", "E-Commerce", "Local & B2B"],
+          "description": "Portfolio showcase category."
+        },
+        "year": {
+          "type": "string",
+          "pattern": "^[0-9]{4}$",
+          "description": "Four-digit launch year."
+        },
+        "headlineMetric": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Short key business outcome."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400,
+          "description": "Concise overview of the website project."
+        },
+        "challenge": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Problem solved for the client."
+        },
+        "solution": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Design and engineering approach taken."
+        },
+        "outcome": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Measured post-launch outcome."
+        },
+        "timeline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Build timeline such as 3 weeks."
+        },
+        "liveUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional live website URL."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "HTTPS image URL or compressed JPEG data URL preview."
+        },
+        "deliverables": {
+          "type": "array",
+          "description": "Up to 8 short deliverable items."
+        },
+        "stack": {
+          "type": "array",
+          "description": "Up to 8 technology stack names."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the admin who uploaded the project."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "client",
+        "location",
+        "category",
+        "year",
+        "headlineMetric",
+        "summary",
+        "timeline",
+        "deliverables",
+        "stack",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Immutable visit, WhatsApp click, or project view event recorded for admin analytics.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": ["visit", "whatsapp_click", "project_view"],
+          "description": "Type of visitor interaction."
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Page section, button label, or project ID."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"],
+          "description": "Visitor viewport device category."
+        },
+        "referrerHost": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Referrer hostname or direct."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server event timestamp."
+        }
+      },
+      "required": ["eventType", "targetId", "deviceType", "referrerHost", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator role marker.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Whether admin access is active."
+        }
+      },
+      "required": ["active"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Publicly viewable portfolio projects managed exclusively by the verified admin."
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Append-only anonymous visit and link-click events readable only by the verified admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-managed admin roster documents for RBAC verification."
+    }
+  }
+}
