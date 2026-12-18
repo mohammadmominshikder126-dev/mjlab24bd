@@ -1,4 +1,8 @@
-import type { ProjectItem } from '../data/portfolioData';
+import {
+  WHATSAPP_NUMBER,
+  WHATSAPP_URL,
+  type ProjectItem,
+} from '../data/portfolioData';
 
 export interface SiteSettings {
   whatsappUrl: string;
@@ -96,7 +100,17 @@ function authHeaders(token: string | null): Record<string, string> {
   };
 }
 
+function isJsonResponse(response: Response): boolean {
+  const contentType = response.headers.get('content-type') || '';
+  return contentType.includes('application/json');
+}
+
 async function parseResponse<T>(response: Response): Promise<T> {
+  if (!isJsonResponse(response)) {
+    throw new Error(
+      'Admin server API is not running on this static hosting deployment. Run the full-stack server to use live uploads and analytics.',
+    );
+  }
   const data = (await response.json().catch(() => ({}))) as T & { error?: string };
   if (!response.ok) {
     throw new Error(data.error || `Request failed (${response.status}).`);
@@ -108,15 +122,39 @@ export async function fetchPublicData(): Promise<{
   projects: ProjectItem[];
   settings: SiteSettings;
 }> {
-  const response = await fetch('/api/public/data');
-  const data = await parseResponse<{
-    projects: RawServerProject[];
-    settings: SiteSettings;
-  }>(response);
-  return {
-    projects: Array.isArray(data.projects) ? data.projects.map(mapServerProject) : [],
-    settings: data.settings,
-  };
+  try {
+    const response = await fetch('/api/public/data');
+    if (!response.ok || !isJsonResponse(response)) {
+      return {
+        projects: [],
+        settings: {
+          whatsappUrl: WHATSAPP_URL,
+          whatsappNumber: WHATSAPP_NUMBER,
+        },
+      };
+    }
+    const data = (await response.json()) as {
+      projects?: RawServerProject[];
+      settings?: SiteSettings;
+    };
+    return {
+      projects: Array.isArray(data.projects) ? data.projects.map(mapServerProject) : [],
+      settings: data.settings?.whatsappUrl
+        ? data.settings
+        : {
+            whatsappUrl: WHATSAPP_URL,
+            whatsappNumber: WHATSAPP_NUMBER,
+          },
+    };
+  } catch {
+    return {
+      projects: [],
+      settings: {
+        whatsappUrl: WHATSAPP_URL,
+        whatsappNumber: WHATSAPP_NUMBER,
+      },
+    };
+  }
 }
 
 export function trackPublicEvent(
